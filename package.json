@@ -1,17 +1,12 @@
 {
-  "name": "nodevless-edge",
+  "name": "better-nodejs-vless-ws",
   "version": "2.0.0",
-  "private": true,
-  "description": "Static-site shaped WebSocket edge",
+  "description": "Optimized Node.js VLESS WebSocket server with modern Admin Dashboard",
   "main": "server.js",
-  "type": "commonjs",
-  "engines": {
-    "node": ">=18"
-  },
   "scripts": {
-    "start": "node server.js",
-    "dev": "DEBUG=1 node server.js"
+    "start": "node server.js"
   },
-  "dependencies": {},
-  "devDependencies": {}
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
 }

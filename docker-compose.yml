@@ -1,0 +1,17 @@
+version: '3.8'
+
+services:
+  vless-node:
+    build: .
+    container_name: vless-node
+    restart: always
+    ports:
+      - "8080:8080"
+    environment:
+      - PORT=8080
+      - UUID=d342d11e-d424-4583-b36e-524ab1f0afa4   # Đổi thành UUID của riêng bạn
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
