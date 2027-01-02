@@ -6,10 +6,15 @@ services:
     container_name: vless-node
     restart: always
     ports:
-      - "8080:8080"
+      - "9111:9111"
     environment:
-      - PORT=8080
-      - UUID=d342d11e-d424-4583-b36e-524ab1f0afa4   # Đổi thành UUID của riêng bạn
+      - PORT=9111
+      - UUID=7bd180e8-1142-4387-93f5-03e8d750a896  # Đổi UUID của bạn
+      - WSPATH=/7bd152                               # Đường dẫn WebSocket
+      - ADMIN_USER=thangit                            # Tài khoản đăng nhập Dashboard
+      - ADMIN_PASS=caigico           # Mật khẩu quản trị Dashboard
+    volumes:
+      - ./data:/app/data                            # Lưu trữ dữ liệu ngày không bị mất khi restart Docker
     logging:
       driver: "json-file"
       options:
