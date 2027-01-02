@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VLESS Node Manager & Analytics</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- QRCode.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        darkbg: '#090d16'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #080c14;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-image: radial-gradient(rgba(99, 102, 241, 0.05) 1px, transparent 0);
+            background-size: 24px 24px;
+        }
+        .glass-card {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0.01) 100%), rgba(17, 24, 39, 0.7);
+            backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        /* Thanh cuộn đẹp cho bảng */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(99, 102, 241, 0.3); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(99, 102, 241, 0.5); }
+    </style>
+</head>
+<body class="text-slate-100 min-h-screen antialiased flex flex-col">
+
+    <!-- ================= HEADER ================= -->
+    <header class="glass-card sticky top-0 z-40 border-b border-slate-800/80 px-6 py-3.5">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+            <div class="flex items-center space-x-3">
+                <div class="p-2.5 bg-gradient-to-br from-indigo-500/20 to-cyan-500/20 rounded-xl border border-indigo-500/30 text-indigo-400">
+                    <i class="ph-bold ph-shield-check text-2xl"></i>
+                </div>
+                <div>
+                    <div class="flex items-center space-x-2">
+                        <h1 class="text-base font-bold tracking-tight text-white">VLESS Edge Manager</h1>
+                        <span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Auth Protected</span>
+                    </div>
+                    <p class="text-xs text-slate-400 font-mono mt-0.5">
+                        WS Path: <code id="displayWsPath" class="text-cyan-300 bg-slate-800 px-1.5 py-0.5 rounded font-bold">/vless</code>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Nút mở QR Shadowrocket -->
+            <button onclick="openQrModal()" class="flex items-center space-x-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs transition shadow-lg shadow-indigo-600/30">
+                <i class="ph-bold ph-qr-code text-base"></i>
+                <span>Quét Mã Shadowrocket</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- ================= MAIN ================= -->
+    <main class="max-w-7xl mx-auto p-6 space-y-6 flex-1 w-full">
+
+        <!-- ===== 4 THẺ CHỈ SỐ ===== -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+
+            <!-- Thẻ 1: Tổng toàn thời gian -->
+            <div class="glass-card p-5 rounded-2xl">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <span class="text-[11px] font-semibold uppercase text-slate-400">Tổng Toàn Thời Gian</span>
+                        <h2 id="totalBandwidth" class="text-2xl font-black font-mono mt-1 text-indigo-400">0 B</h2>
+                        <div class="flex items-center space-x-2 text-[11px] text-slate-400 mt-1.5 font-mono">
+                            <span class="text-indigo-300/80">↑ <span id="totalSent">0 B</span></span>
+                            <span>&bull;</span>
+                            <span class="text-cyan-300/80">↓ <span id="totalRecv">0 B</span></span>
+                        </div>
+                    </div>
+                    <div class="p-3 bg-indigo-500/10 rounded-xl text-indigo-400 border border-indigo-500/20">
+                        <i class="ph-bold ph-database text-xl"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Thẻ 2: Hôm nay -->
+            <div class="glass-card p-5 rounded-2xl">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <span class="text-[11px] font-semibold uppercase text-emerald-400">Lưu Lượng Hôm Nay</span>
+                        <h2 id="todayBandwidth" class="text-2xl font-black font-mono mt-1 text-emerald-400">0 B</h2>
+                        <div class="flex items-center space-x-2 text-[11px] text-slate-400 mt-1.5 font-mono">
+                            <span class="text-indigo-300/80">↑ <span id="todaySent">0 B</span></span>
+                            <span>&bull;</span>
+                            <span class="text-cyan-300/80">↓ <span id="todayRecv">0 B</span></span>
+                        </div>
+                    </div>
+                    <div class="p-3 bg-emerald-500/10 rounded-xl text-emerald-400 border border-emerald-500/20">
+                        <i class="ph-bold ph-calendar-check text-xl"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Thẻ 3: Tốc độ thời gian thực -->
+            <div class="glass-card p-5 rounded-2xl">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <span class="text-[11px] font-semibold uppercase text-slate-400">Tốc Độ Thời Gian Thực</span>
+                        <h2 id="speedRecv" class="text-2xl font-black font-mono mt-1 text-cyan-400">↓ 0 B/s</h2>
+                        <p id="speedSent" class="text-xs text-indigo-300 font-mono mt-1.5">↑ 0 B/s</p>
+                    </div>
+                    <div class="p-3 bg-cyan-500/10 rounded-xl text-cyan-400 border border-cyan-500/20">
+                        <i class="ph-bold ph-gauge text-xl"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Thẻ 4: Kết nối & Uptime -->
+            <div class="glass-card p-5 rounded-2xl">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <span class="text-[11px] font-semibold uppercase text-slate-400">Kết Nối / Uptime</span>
+                        <h2 id="activeConn" class="text-2xl font-black font-mono mt-1 text-amber-400">0 Live</h2>
+                        <p id="uptime" class="text-xs text-slate-400 font-mono mt-1.5">Uptime: 00:00:00</p>
+                    </div>
+                    <div class="p-3 bg-amber-500/10 rounded-xl text-amber-400 border border-amber-500/20">
+                        <i class="ph-bold ph-plugs-connected text-xl"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== BIỂU ĐỒ THỜI GIAN THỰC ===== -->
+        <div class="glass-card p-6 rounded-2xl">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center space-x-2">
+                    <i class="ph-bold ph-chart-line-up text-indigo-400 text-base"></i>
+                    <span>Tốc Độ Truyền Tải Thời Gian Thực</span>
+                </h3>
+                <div class="flex items-center space-x-4 text-xs font-mono">
+                    <div class="flex items-center space-x-1.5">
+                        <span class="w-3 h-3 rounded-full bg-indigo-500"></span>
+                        <span class="text-slate-300">Upload</span>
+                    </div>
+                    <div class="flex items-center space-x-1.5">
+                        <span class="w-3 h-3 rounded-full bg-cyan-400"></span>
+                        <span class="text-slate-300">Download</span>
+                    </div>
+                </div>
+            </div>
+            <div class="h-60 w-full">
+                <canvas id="trafficChart"></canvas>
+            </div>
+        </div>
+
+        <!-- ===== BẢNG LỊCH SỬ (BỘ LỌC + PHÂN TRANG) ===== -->
+        <div class="glass-card p-6 rounded-2xl space-y-4">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                <div class="flex items-center space-x-2">
+                    <div class="p-2 bg-emerald-500/10 rounded-lg text-emerald-400">
+                        <i class="ph-bold ph-calendar text-lg"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-200">Lịch Sử Lưu Lượng Tiêu Thụ</h3>
+                        <p class="text-[11px] text-slate-500">Dữ liệu phân tầng tự động gộp theo chu kỳ</p>
+                    </div>
+                </div>
+
+                <!-- Bộ lọc nhanh -->
+                <div class="flex items-center bg-slate-900/90 p-1 rounded-xl border border-slate-800 text-xs">
+                    <button onclick="setTimeFilter('7days')" id="btn-7days" class="px-3 py-1 rounded-lg text-slate-400 hover:text-white transition font-medium">7 Ngày</button>
+                    <button onclick="setTimeFilter('30days')" id="btn-30days" class="px-3 py-1 rounded-lg text-slate-400 hover:text-white transition font-medium">30 Ngày</button>
+                    <button onclick="setTimeFilter('months')" id="btn-months" class="px-3 py-1 rounded-lg text-slate-400 hover:text-white transition font-medium">Theo Tháng</button>
+                    <button onclick="setTimeFilter('all')" id="btn-all" class="px-3 py-1 rounded-lg bg-indigo-600 text-white font-medium">Tất cả</button>
+                </div>
+            </div>
+
+            <!-- Bảng dữ liệu -->
+            <div class="overflow-x-auto min-h-[260px]">
+                <table class="w-full text-left text-xs font-mono">
+                    <thead>
+                        <tr class="border-b border-slate-800 text-slate-400">
+                            <th class="pb-2.5 font-semibold">Mốc Thời Gian</th>
+                            <th class="pb-2.5 font-semibold">Tải lên (Upload)</th>
+                            <th class="pb-2.5 font-semibold">Tải về (Download)</th>
+                            <th class="pb-2.5 text-right font-semibold">Tổng Lưu Lượng</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dailyTableBody" class="divide-y divide-slate-800/60 text-slate-300">
+                        <tr><td colspan="4" class="py-6 text-center text-slate-500">Đang đồng bộ dữ liệu...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Phân trang -->
+            <div class="flex items-center justify-between border-t border-slate-800/80 pt-3 text-xs text-slate-400">
+                <span id="pageInfo" class="font-mono">Trang 1 / 1</span>
+                <div class="flex items-center space-x-2">
+                    <button onclick="prevPage()" id="btnPrev" class="px-3 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-white transition flex items-center space-x-1">
+                        <i class="ph-bold ph-caret-left"></i>
+                        <span>Trước</span>
+                    </button>
+                    <button onclick="nextPage()" id="btnNext" class="px-3 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-white transition flex items-center space-x-1">
+                        <span>Sau</span>
+                        <i class="ph-bold ph-caret-right"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== HÀNG DƯỚI: TÀI NGUYÊN + PHIÊN KẾT NỐI ===== -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+
+            <!-- Tài nguyên Node.js -->
+            <div class="glass-card p-5 rounded-2xl lg:col-span-1 space-y-4">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center space-x-2">
+                    <i class="ph-bold ph-cpu text-indigo-400 text-base"></i>
+                    <span>Tài Nguyên Node.js Runtime</span>
+                </h3>
+
+                <div class="space-y-1.5">
+                    <div class="flex justify-between text-xs">
+                        <span class="text-slate-400">RAM (Heap / RSS)</span>
+                        <span id="ramUsage" class="font-mono text-slate-200">0 MB / 0 MB</span>
+                    </div>
+                    <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                        <div id="ramBar" class="bg-indigo-500 h-2 rounded-full transition-all duration-500" style="width: 10%"></div>
+                    </div>
+                </div>
+
+                <div class="pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
+                    <span>Chế độ Relay:</span>
+                    <span class="font-mono text-emerald-400">Direct TCP Non-blocking</span>
+                </div>
+            </div>
+
+            <!-- Phiên kết nối gần đây -->
+            <div class="glass-card p-5 rounded-2xl lg:col-span-2 overflow-hidden">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center space-x-2">
+                        <i class="ph-bold ph-list-dashes text-cyan-400 text-base"></i>
+                        <span>Phiên Kết Nối VLESS Gần Đây</span>
+                    </h3>
+                    <span class="text-[11px] text-slate-500">6 phiên mới nhất</span>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs font-mono">
+                        <thead>
+                            <tr class="border-b border-slate-800 text-slate-400">
+                                <th class="pb-2 font-medium">Đích đến (Remote TCP)</th>
+                                <th class="pb-2 font-medium">Giao thức</th>
+                                <th class="pb-2 font-medium">Dung lượng</th>
+                                <th class="pb-2 font-medium text-right">Trạng thái</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sessionTableBody" class="divide-y divide-slate-800/50 text-slate-300">
+                            <tr>
+                                <td colspan="4" class="py-4 text-center text-slate-500">Chưa có kết nối nào</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- ================= MODAL QR SHADOWROCKET ================= -->
+    <div id="qrModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm hidden p-4">
+        <div class="glass-card bg-slate-900 border border-slate-700/80 p-6 rounded-3xl max-w-sm w-full space-y-4 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                <h3 class="text-sm font-bold text-white flex items-center space-x-2">
+                    <i class="ph-bold ph-qr-code text-indigo-400 text-lg"></i>
+                    <span>Cấu hình Shadowrocket</span>
+                </h3>
+                <button onclick="closeQrModal()" class="text-slate-400 hover:text-white text-lg transition">
+                    <i class="ph-bold ph-x"></i>
+                </button>
+            </div>
+
+            <!-- Khung QR -->
+            <div class="flex justify-center p-3 bg-white rounded-2xl mx-auto w-fit shadow-inner">
+                <div id="qrcode"></div>
+            </div>
+
+            <!-- Tùy chỉnh Host / TLS -->
+            <div class="space-y-2 text-xs">
+                <div>
+                    <label class="text-slate-400 font-medium">Server Host / SNI / IP:</label>
+                    <input id="inputHost" type="text" oninput="regenerateQr()"
+                           class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-200 mt-1 font-mono focus:outline-none focus:border-indigo-500 transition">
+                </div>
+                <div class="flex items-center space-x-2 pt-1">
+                    <input id="checkTls" type="checkbox" onchange="regenerateQr()"
+                           class="rounded bg-slate-800 border-slate-700 text-indigo-500 focus:ring-indigo-500">
+                    <label for="checkTls" class="text-slate-300">Bật TLS (nếu dùng domain HTTPS / Cloudflare)</label>
+                </div>
+            </div>
+
+            <!-- Nút copy link -->
+            <div class="pt-1">
+                <button onclick="copyVlessLink()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition flex items-center justify-center space-x-2">
+                    <i class="ph-bold ph-copy"></i>
+                    <span id="copyBtnText">Sao chép Link VLESS</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= SCRIPT ================= -->
+    <script>
+        // ============ BIẾN TOÀN CỤC ============
+        let serverData = null;
+        let qrCodeInstance = null;
+
+        // Phân trang & Bộ lọc
+        let currentFilter = 'all';       // '7days' | '30days' | 'months' | 'all'
+        let currentPage = 1;
+        const ROWS_PER_PAGE = 7;
+        let processedHistoryList = [];
+
+        // ============ HÀM TIỆN ÍCH ============
+        function formatBytes(bytes) {
+            if (!bytes || bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        function formatUptime(seconds) {
+            const h = Math.floor(seconds / 3600);
+            const m = Math.floor((seconds % 3600) / 60);
+            const s = Math.floor(seconds % 60);
+            return [h, m, s].map(v => v < 10 ? '0' + v : v).join(':');
+        }
+
+        // ============ KHỞI TẠO BIỂU ĐỒ ============
+        const ctx = document.getElementById('trafficChart').getContext('2d');
+        const trafficChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    {
+                        label: 'Upload',
+                        borderColor: '#818cf8',
+                        backgroundColor: 'rgba(129, 140, 248, 0.15)',
+                        data: [],
+                        borderWidth: 2,
+                        tension: 0.35,
+                        fill: true,
+                        pointRadius: 0,
+                        pointHitRadius: 10
+                    },
+                    {
+                        label: 'Download',
+                        borderColor: '#22d3ee',
+                        backgroundColor: 'rgba(6, 182, 212, 0.15)',
+                        data: [],
+                        borderWidth: 2,
+                        tension: 0.35,
+                        fill: true,
+                        pointRadius: 0,
+                        pointHitRadius: 10
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { intersect: false, mode: 'index' },
+                scales: {
+                    x: {
+                        grid: { color: 'rgba(255, 255, 255, 0.04)' },
+                        ticks: { color: '#64748b', font: { size: 10 } }
+                    },
+                    y: {
+                        grid: { color: 'rgba(255, 255, 255, 0.04)' },
+                        ticks: {
+                            color: '#64748b',
+                            font: { size: 10 },
+                            callback: v => formatBytes(v) + '/s'
+                        }
+                    }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        // ============ BỘ LỌC & PHÂN TRANG ============
+        function setTimeFilter(filterType) {
+            currentFilter = filterType;
+            currentPage = 1;
+
+            ['7days', '30days', 'months', 'all'].forEach(type => {
+                const btn = document.getElementById(`btn-${type}`);
+                if (!btn) return;
+                if (type === filterType) {
+                    btn.className = "px-3 py-1 rounded-lg bg-indigo-600 text-white font-medium";
+                } else {
+                    btn.className = "px-3 py-1 rounded-lg text-slate-400 hover:text-white transition font-medium";
+                }
+            });
+
+            renderTable();
+        }
+
+        function buildHistoryData() {
+            processedHistoryList = [];
+            if (!serverData) return;
+
+            if (currentFilter === 'months') {
+                // Gộp daily (90 ngày gần nhất) + monthly archive thành thống kê theo tháng
+                const monthsMap = { ...(serverData.monthlyHistory || {}) };
+
+                if (serverData.dailyHistory) {
+                    Object.entries(serverData.dailyHistory).forEach(([day, val]) => {
+                        const m = day.slice(0, 7); // "YYYY-MM"
+                        if (!monthsMap[m]) monthsMap[m] = { in: 0, out: 0 };
+                        monthsMap[m].in += val.in;
+                        monthsMap[m].out += val.out;
+                    });
+                }
+
+                processedHistoryList = Object.keys(monthsMap).sort().reverse().map(m => ({
+                    title: `Tháng ${m}`,
+                    in: monthsMap[m].in,
+                    out: monthsMap[m].out,
+                    isMonth: true
+                }));
+            } else {
+                let days = Object.keys(serverData.dailyHistory || {}).sort().reverse();
+
+                if (currentFilter === '7days') {
+                    days = days.slice(0, 7);
+                } else if (currentFilter === '30days') {
+                    days = days.slice(0, 30);
+                }
+
+                processedHistoryList = days.map(d => ({
+                    title: d,
+                    in: serverData.dailyHistory[d].in,
+                    out: serverData.dailyHistory[d].out,
+                    isMonth: false
+                }));
+            }
+        }
+
+        function renderTable() {
+            buildHistoryData();
+
+            const totalPages = Math.ceil(processedHistoryList.length / ROWS_PER_PAGE) || 1;
+            if (currentPage > totalPages) currentPage = totalPages;
+
+            const startIdx = (currentPage - 1) * ROWS_PER_PAGE;
+            const currentRows = processedHistoryList.slice(startIdx, startIdx + ROWS_PER_PAGE);
+
+            const tbody = document.getElementById('dailyTableBody');
+            if (currentRows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-500">Chưa có bản ghi nào phù hợp</td></tr>`;
+            } else {
+                tbody.innerHTML = currentRows.map(row => `
+                    <tr class="hover:bg-slate-800/30 transition">
+                        <td class="py-2.5 font-bold ${row.isMonth ? 'text-indigo-400' : 'text-slate-200'}">${row.title}</td>
+                        <td class="text-indigo-400">${formatBytes(row.in)}</td>
+                        <td class="text-cyan-400">${formatBytes(row.out)}</td>
+                        <td class="text-right text-emerald-400 font-bold">${formatBytes(row.in + row.out)}</td>
+                    </tr>
+                `).join('');
+            }
+
+            document.getElementById('pageInfo').innerText = `Trang ${currentPage} / ${totalPages} (${processedHistoryList.length} bản ghi)`;
+            document.getElementById('btnPrev').disabled = (currentPage === 1);
+            document.getElementById('btnNext').disabled = (currentPage === totalPages);
+        }
+
+        function prevPage() {
+            if (currentPage > 1) {
+                currentPage--;
+                renderTable();
+            }
+        }
+
+        function nextPage() {
+            const totalPages = Math.ceil(processedHistoryList.length / ROWS_PER_PAGE);
+            if (currentPage < totalPages) {
+                currentPage++;
+                renderTable();
+            }
+        }
+
+        // ============ FETCH DỮ LIỆU TỪ API ============
+        async function fetchStats() {
+            try {
+                const res = await fetch('/api/stats');
+                if (res.status === 401) {
+                    // Phiên đăng nhập hết hạn -> tải lại trang để trình duyệt hỏi lại mật khẩu
+                    window.location.reload();
+                    return;
+                }
+                if (!res.ok) return;
+
+                serverData = await res.json();
+
+                // --- Thẻ Tổng toàn thời gian ---
+                document.getElementById('totalBandwidth').innerText = formatBytes(serverData.totalBytesIn + serverData.totalBytesOut);
+                document.getElementById('totalSent').innerText = formatBytes(serverData.totalBytesIn);
+                document.getElementById('totalRecv').innerText = formatBytes(serverData.totalBytesOut);
+
+                // --- Thẻ Hôm nay ---
+                document.getElementById('todayBandwidth').innerText = formatBytes(serverData.todayBytesIn + serverData.todayBytesOut);
+                document.getElementById('todaySent').innerText = formatBytes(serverData.todayBytesIn);
+                document.getElementById('todayRecv').innerText = formatBytes(serverData.todayBytesOut);
+
+                // --- Tốc độ ---
+                document.getElementById('speedRecv').innerText = `↓ ${formatBytes(serverData.speedOut)}/s`;
+                document.getElementById('speedSent').innerText = `↑ ${formatBytes(serverData.speedIn)}/s`;
+
+                // --- Kết nối & Uptime ---
+                document.getElementById('activeConn').innerText = `${serverData.activeConnections} Live`;
+                document.getElementById('uptime').innerText = `Uptime: ${formatUptime(serverData.uptime)}`;
+
+                // --- WS Path ---
+                if (serverData.wsPath) {
+                    document.getElementById('displayWsPath').innerText = serverData.wsPath;
+                }
+
+                // --- RAM ---
+                if (serverData.memory) {
+                    const heap = formatBytes(serverData.memory.heapUsed);
+                    const rss = formatBytes(serverData.memory.rss);
+                    document.getElementById('ramUsage').innerText = `${heap} / ${rss}`;
+                    const pct = Math.min(100, Math.round((serverData.memory.heapUsed / Math.max(serverData.memory.rss, 1)) * 100));
+                    document.getElementById('ramBar').style.width = pct + '%';
+                }
+
+                // --- Biểu đồ ---
+                if (serverData.history && serverData.history.length > 0) {
+                    trafficChart.data.labels = serverData.history.map(h => h.time);
+                    trafficChart.data.datasets[0].data = serverData.history.map(h => h.speedIn);
+                    trafficChart.data.datasets[1].data = serverData.history.map(h => h.speedOut);
+                    trafficChart.update('none');
+                }
+
+                // --- Bảng lịch sử (giữ nguyên trang & bộ lọc hiện tại) ---
+                renderTable();
+
+                // --- Bảng phiên kết nối ---
+                if (serverData.recent && serverData.recent.length > 0) {
+                    document.getElementById('sessionTableBody').innerHTML = serverData.recent.map(s => `
+                        <tr>
+                            <td class="py-2.5 flex items-center space-x-2">
+                                <span class="w-1.5 h-1.5 rounded-full ${s.status === 'Active' ? 'bg-emerald-400' : 'bg-slate-500'}"></span>
+                                <span>${s.target}</span>
+                            </td>
+                            <td>${s.proto}</td>
+                            <td class="text-slate-400">${formatBytes(s.upload + s.download)}</td>
+                            <td class="text-right ${s.status === 'Active' ? 'text-emerald-400' : 'text-slate-500'}">${s.status === 'Active' ? 'Đang truyền' : 'Đã đóng'}</td>
+                        </tr>
+                    `).join('');
+                }
+            } catch (err) {
+                console.error("Lỗi khi tải dữ liệu thống kê:", err);
+            }
+        }
+
+        // ============ QR CODE & LINK VLESS ============
+        function getVlessUrl() {
+            if (!serverData) return '';
+            const host = document.getElementById('inputHost').value.trim() || window.location.hostname;
+            const port = window.location.port || (window.location.protocol === 'https:' ? '443' : '80');
+            const isTls = document.getElementById('checkTls').checked;
+            const security = isTls ? 'tls' : 'none';
+            const path = serverData.wsPath || '/vless';
+            const remarks = encodeURIComponent('VLESS-Node');
+
+            return `vless://${serverData.uuid}@${host}:${port}?encryption=none&security=${security}&type=ws&host=${host}&path=${encodeURIComponent(path)}#${remarks}`;
+        }
+
+        function regenerateQr() {
+            const vlessUrl = getVlessUrl();
+            if (!vlessUrl) return;
+
+            const qrContainer = document.getElementById('qrcode');
+            qrContainer.innerHTML = '';
+            qrCodeInstance = new QRCode(qrContainer, {
+                text: vlessUrl,
+                width: 190,
+                height: 190,
+                colorDark: '#0f172a',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.M
+            });
+        }
+
+        function openQrModal() {
+            // Chỉ mở khi đã có dữ liệu cấu hình từ server
+            if (!serverData) {
+                alert('Đang tải cấu hình từ máy chủ, vui lòng thử lại sau giây lát.');
+                return;
+            }
+            document.getElementById('inputHost').value = window.location.hostname;
+            document.getElementById('checkTls').checked = window.location.protocol === 'https:';
+            document.getElementById('qrModal').classList.remove('hidden');
+            regenerateQr();
+        }
+
+        function closeQrModal() {
+            document.getElementById('qrModal').classList.add('hidden');
+        }
+
+        // Đóng modal khi bấm ra vùng nền tối bên ngoài
+        document.getElementById('qrModal').addEventListener('click', function(e) {
+            if (e.target === this) closeQrModal();
+        });
+
+        function copyVlessLink() {
+            const link = getVlessUrl();
+            if (!link) return;
+            navigator.clipboard.writeText(link).then(() => {
+                const btnText = document.getElementById('copyBtnText');
+                btnText.innerText = 'Đã sao chép vào bộ nhớ tạm!';
+                setTimeout(() => { btnText.innerText = 'Sao chép Link VLESS'; }, 2000);
+            });
+        }
+
+        // ============ KHỞI CHẠY ============
+        fetchStats();
+        setInterval(fetchStats, 2000);
+    </script>
+</body>
+</html>
